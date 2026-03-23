@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>CT Scan Report</title>
+    <style>
+        @page {
+            size: A4;
+            margin: 20mm;
+        }
+
+        body {
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            color: #000;
+            background: #fff;
+            margin: 0;
+            padding: 0;
+            line-height: 1.5;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #000;
+            padding-bottom: 10px;
+        }
+
+        .title {
+            text-align: center;
+            font-size: 24px;
+            margin-bottom: 30px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            font-weight: bold;
+        }
+
+        .patient-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 30px;
+            padding: 15px;
+            border: 1px solid #000;
+        }
+
+        .section-title {
+            border-bottom: 1px solid #000;
+            padding-bottom: 5px;
+            margin-bottom: 15px;
+            color: #000;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .content {
+            margin-bottom: 30px;
+            white-space: pre-wrap;
+        }
+
+        .images-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            page-break-inside: avoid;
+        }
+
+        .images-grid img {
+            width: 100%;
+            border: 1px solid #000;
+        }
+
+        .signatures {
+            margin-top: 80px;
+            display: flex;
+            justify-content: space-between;
+            page-break-inside: avoid;
+        }
+
+        .sig-box {
+            text-align: center;
+            width: 250px;
+        }
+
+        .sig-line {
+            border-bottom: 1px solid #000;
+            margin-bottom: 5px;
+            height: 40px;
+        }
+
+        /* Hide buttons when printing just in case */
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="no-print" style="margin-bottom: 20px; text-align: right;">
+        <button onclick="window.print()"
+            style="padding: 10px 20px; background: #000; color: #fff; border: none; cursor: pointer;">Print PDF</button>
+        <button onclick="window.close()"
+            style="padding: 10px 20px; background: #ccc; border: none; cursor: pointer;">Close</button>
+    </div>
+
+    {% if letterhead %}
+    <div class="header">
+        <p style="font-size: 14px; color: gray;">[ Letterhead: {{ letterhead }} ]</p>
+    </div>
+    {% endif %}
+
+    <div class="title">CT Scan Report</div>
+
+    <div class="patient-grid">
+        <div>
+            <strong>Patient Name:</strong><br>
+            {{ data.patient.name if data.patient else 'N/A' }}
+        </div>
+        <div>
+            <strong>Patient ID:</strong><br>
+            {{ data.patient.id if data.patient else 'N/A' }}
+        </div>
+        <div>
+            <strong>Age / Sex:</strong><br>
+            {{ data.patient.age if data.patient else '-' }} / {{ data.patient.sex if data.patient else '-' }}
+        </div>
+        <div>
+            <strong>Study Date:</strong><br>
+            {{ data.patient.study_date if data.patient else 'N/A' }}
+        </div>
+    </div>
+
+    <div class="section-title">Formal Report</div>
+    <div class="content">{{ data.report_text }}</div>
+
+    {% if data.marked_images and data.marked_images|length > 0 %}
+    <div class="section-title">Key Images</div>
+    <div class="images-grid">
+        {% for img in data.marked_images %}
+        <img src="{{ img }}" alt="Marked Image">
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="signatures">
+        <div class="sig-box">
+            <div class="sig-line"></div>
+            <strong>Radiographer</strong><br>
+            {{ data.signatories.radiographer if data.signatories else '' }}
+        </div>
+        <div class="sig-box">
+            <div class="sig-line"></div>
+            <strong>Radiologist</strong><br>
+            {{ data.signatories.radiologist if data.signatories else '' }}
+        </div>
+    </div>
+
+    <script>
+        window.onload = function () {
+            window.print();
+        }
+    </script>
+</body>
+
+</html>

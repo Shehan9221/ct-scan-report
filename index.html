@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CT Scan Report Generator</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="topbar glass-panel">
+            <div class="brand">
+                <i data-lucide="activity"></i>
+                <span>RadReport+</span>
+            </div>
+            <div class="toolbar" style="gap: 1rem;">
+                <button class="btn-icon" id="theme-toggle" title="Toggle Light/Dark Mode">
+                    <i data-lucide="sun"></i>
+                </button>
+                <button class="btn-secondary" id="api-key-btn">
+                    <i data-lucide="key"></i>
+                    Configure API Key
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Workspace (2 Windows) -->
+        <main class="workspace-grid" id="report-workspace">
+
+            <!-- Left Window: Input -->
+            <section class="panel glass-panel input-window">
+                <div class="header-section">
+                    <h2>Input Details</h2>
+                    <p>Enter Clinical History and Short-form Findings.</p>
+                </div>
+
+                <div class="content-body">
+                    <div class="form-group">
+                        <label for="clinical-history">Clinical History / Indication</label>
+                        <textarea id="clinical-history" rows="4"
+                            placeholder="e.g., 45yo male presenting with acute severe headache, sudden onset..."></textarea>
+                    </div>
+
+                    <div class="form-group flex-fill">
+                        <label for="short-findings">Radiologist Short-form Findings</label>
+                        <textarea id="short-findings"
+                            placeholder="Type quick raw notes here... e.g., 'hyperdense area in RMCA territory, mild midline shift ~3mm, no skull fx'"></textarea>
+                    </div>
+                </div>
+
+                <div class="action-bar">
+                    <button class="btn-primary w-full" id="btn-generate">
+                        Generate Medical Report <i data-lucide="sparkles"></i>
+                    </button>
+                </div>
+            </section>
+
+            <!-- Right Window: Output -->
+            <section class="panel glass-panel output-window">
+                <div class="header-section flex-between">
+                    <div>
+                        <h2>Finalized Report</h2>
+                        <p>AI structured output. Review and edit as necessary.</p>
+                    </div>
+                    <div class="toolbar" id="output-toolbar" style="display: none;">
+                        <button class="btn-icon" id="btn-copy" title="Copy to Clipboard">
+                            <i data-lucide="copy"></i>
+                        </button>
+                        <button class="btn-icon" id="btn-download" title="Download TXT">
+                            <i data-lucide="download"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="content-body relative" style="display: flex; flex-direction: column;">
+                    <div id="loading-overlay" class="loading-overlay hidden">
+                        <div class="loader-large"></div>
+                        <p>Synthesizing medical report...</p>
+                    </div>
+
+                    <textarea id="final-report" class="report-editor"
+                        placeholder="Your structured report will appear here..." readonly></textarea>
+
+                    <!-- NEW: Amendments & Approval Section -->
+                    <div id="review-section" class="review-section hidden">
+                        <div class="form-group flex-fill" style="margin-top: 1rem;">
+                            <label for="amendment-input" style="font-size: 0.9rem;">Amendments & Adjustments</label>
+                            <textarea id="amendment-input" rows="3"
+                                placeholder="e.g., 'Add that no midline shift was observed'"></textarea>
+                        </div>
+                        <div class="action-bar"
+                            style="padding: 1rem 0 0 0; border: none; display: flex; justify-content: flex-end; margin-top: 0.5rem; gap: 1rem;">
+                            <button class="btn-secondary" id="btn-update-report">
+                                <i data-lucide="refresh-cw"></i> Update
+                            </button>
+                            <button class="btn-success" id="btn-approve">
+                                <i data-lucide="check-circle"></i> Approve Report
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- DICOM Viewer Workspace -->
+        <main class="viewer-workspace hidden" id="viewer-workspace"
+            style="flex: 1; display: flex; flex-direction: column; min-height: 0;">
+            <section class="panel glass-panel w-full" style="flex: 1;">
+                <div class="header-section flex-between">
+                    <div>
+                        <h2>DICOM Viewer & Editor</h2>
+                        <p>Load local DICOM files, adjust contrast, and arrange images.</p>
+                    </div>
+                    <div class="toolbar">
+                        <input type="file" id="dicom-file-input" multiple class="hidden">
+                        <button class="btn-secondary" onclick="document.getElementById('dicom-file-input').click()">
+                            <i data-lucide="folder-open"></i> Load DICOMs
+                        </button>
+                        <select id="layout-select" class="btn-secondary"
+                            style="background: rgba(0,0,0,0.2); color: var(--text-main); border-color: var(--surface-border);">
+                            <option value="1x1">1x1 Grid</option>
+                            <option value="1x2">1x2 Grid</option>
+                            <option value="2x2">2x2 Grid</option>
+                        </select>
+                        <button class="btn-icon" id="tool-wwwc" title="Contrast/Density (WW/WC)">
+                            <i data-lucide="sun"></i>
+                        </button>
+                        <button class="btn-icon" id="tool-pan" title="Pan">
+                            <i data-lucide="move"></i>
+                        </button>
+                        <button class="btn-icon" id="tool-zoom" title="Zoom">
+                            <i data-lucide="zoom-in"></i>
+                        </button>
+                        <button class="btn-icon" id="tool-roi" title="Elliptical ROI">
+                            <i data-lucide="circle"></i>
+                        </button>
+                        <button class="btn-primary" id="btn-next-metadata">
+                            Patient Data <i data-lucide="arrow-right"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="content-body"
+                    style="padding: 0; overflow: hidden; background: #000; flex: 1; display: flex;">
+                    <div id="dicom-grid" class="dicom-grid grid-1x1 w-full" style="flex: 1; min-height: 0;">
+                        <!-- Viewports will be injected here -->
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Metadata Workspace -->
+        <main class="metadata-workspace hidden" id="metadata-workspace"
+            style="flex: 1; display: flex; flex-direction: column; min-height: 0;">
+            <section class="panel glass-panel w-full" style="flex: 1;">
+                <div class="header-section flex-between">
+                    <div>
+                        <h2>Extracted Patient & Scan Data</h2>
+                        <p>Metadata extracted directly from the DICOM headers.</p>
+                    </div>
+                    <div class="toolbar">
+                        <button class="btn-secondary" id="btn-back-viewer">
+                            <i data-lucide="arrow-left"></i> Back to Viewer
+                        </button>
+                        <button class="btn-primary" onclick="alert('Workflow Complete!')">
+                            <i data-lucide="check-circle"></i> Finish
+                        </button>
+                    </div>
+                </div>
+                <div class="content-body">
+                    <div class="metadata-grid" id="metadata-content"
+                        style="display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1.5rem;">
+                        <p style="color: var(--text-muted);">No data extracted yet. Please load DICOM files first.</p>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- API Key Modal -->
+        <div class="modal-overlay" id="api-key-modal">
+            <div class="modal-content glass-panel">
+                <div class="header-section">
+                    <h2>Configuration</h2>
+                    <p>Provide your Google Gemini API Key to enable AI generations.</p>
+                </div>
+                <div class="form-group">
+                    <label for="api-key-input">Gemini API Key</label>
+                    <input type="password" id="api-key-input" placeholder="AIza...">
+                </div>
+                <div class="action-bar" style="padding: 1rem 0 0 0; border: none;">
+                    <button class="btn-secondary" id="btn-close-modal">Cancel</button>
+                    <button class="btn-primary" id="btn-save-key">Save Key</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- DICOM Libraries -->
+    <script src="https://unpkg.com/hammerjs@2.0.8/hammer.min.js"></script>
+    <script src="https://unpkg.com/dicom-parser@1.8.13/dist/dicomParser.min.js"></script>
+    <script src="https://unpkg.com/cornerstone-core@2.6.1/dist/cornerstone.min.js"></script>
+    <script src="https://unpkg.com/cornerstone-math@0.1.9/dist/cornerstoneMath.min.js"></script>
+    <script
+        src="https://unpkg.com/cornerstone-wado-image-loader@4.1.5/dist/cornerstoneWADOImageLoader.bundle.min.js"></script>
+    <script src="https://unpkg.com/cornerstone-tools@6.0.8/dist/cornerstoneTools.js"></script>
+
+    <script src="app.js"></script>
+    <script src="dicom-viewer.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% block content %}
+<main class="workspace-grid" style="grid-template-columns: 1fr 1fr;">
+
+    <!-- Left: Welcome/Actions -->
+    <section class="panel glass-panel">
+        <div class="header-section">
+            <h2>Welcome back, {{ current_user.username }}</h2>
+            <p>Select an action below to continue.</p>
+        </div>
+        <div class="content-body" style="align-items: flex-start; gap: 1rem;">
+            <a href="{{ url_for('load_dicom') }}" class="btn-primary"
+                style="font-size: 1.1rem; padding: 1.5rem; width: 100%;">
+                <i data-lucide="folder-open"></i> Start New Clinical Report
+            </a>
+            <a href="{{ url_for('professionals') }}" class="btn-secondary" style="width: 100%;">
+                <i data-lucide="users"></i> Manage Professional Contacts
+            </a>
+        </div>
+    </section>
+
+    <!-- Right: Configuration -->
+    <section class="panel glass-panel">
+        <div class="header-section">
+            <h2>Configuration</h2>
+            <p>Manage your institutional preferences.</p>
+        </div>
+        <div class="content-body">
+            <div class="meta-card">
+                <span class="meta-label">Institutional Letterhead</span>
+                <span class="meta-value" style="font-size: 0.95rem;">
+                    {% if current_user.letterhead_filename %}
+                    <span style="color: var(--success-color);">
+                        <i data-lucide="check-circle" style="width: 16px; height: 16px;"></i> Uploaded ({{
+                        current_user.letterhead_filename }})
+                    </span>
+                    {% else %}
+                    No letterhead uploaded. Reports will use plain text headers.
+                    {% endif %}
+                </span>
+
+                <form method="POST" action="{{ url_for('dashboard') }}" enctype="multipart/form-data"
+                    style="margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--surface-border);">
+                    <div class="form-group" style="margin-bottom: 1rem;">
+                        <label for="letterhead">Upload PNG Letterhead</label>
+                        <input type="file" id="letterhead" name="letterhead" accept="image/png" required
+                            style="background: rgba(0,0,0,0.2); border: 1px solid var(--surface-border); border-radius: 8px; padding: 0.5rem; color: var(--text-main);">
+                        <small style="color: var(--text-muted); margin-top: 0.5rem;">Recommended width: 800px. Header
+                            image placed at top of PDF.</small>
+                    </div>
+                    <button type="submit" class="btn-secondary">
+                        <i data-lucide="upload"></i> Save Letterhead
+                    </button>
+                </form>
+            </div>
+        </div>
+    </section>
+
+</main>
+{% endblock %}

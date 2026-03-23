@@ -1,0 +1,108 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="workspace-grid">
+    <!-- Left Panel: Create Contact -->
+    <div class="panel glass-panel">
+        <div class="header-section">
+            <h2>Add Professional Contact</h2>
+            <p>Save clinician details for report signatures.</p>
+        </div>
+        <div class="content-body" style="justify-content: center; align-items: center;">
+            <div
+                style="width: 100%; max-width: 400px; padding: 2rem; background: rgba(0,0,0,0.2); border-radius: 12px; border: 1px solid var(--surface-border);">
+                <form method="POST" action="{{ url_for('professionals') }}" class="form-group" style="gap: 1.5rem;">
+                    <input type="hidden" name="action" value="save_new">
+
+                    <div class="form-group">
+                        <label for="role">Role</label>
+                        <select name="role" id="role" required>
+                            <option value="radiographer">Radiographer</option>
+                            <option value="md">Referring MD</option>
+                            <option value="radiologist">Radiologist</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="name">Full Name</label>
+                        <input type="text" id="name" name="name" placeholder="E.g. Dr. Jane Doe" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="title">Title / Qualifications</label>
+                        <input type="text" id="title" name="title" placeholder="E.g. MD, PhD" required>
+                    </div>
+
+                    <button type="submit" class="btn-primary w-full" style="justify-content: center;">Save
+                        Contact</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Panel: Select Signatories -->
+    <div class="panel glass-panel">
+        <div class="header-section">
+            <h2>Select Signatories</h2>
+            <p>Choose the professionals who will sign this specific report.</p>
+        </div>
+        <div class="content-body">
+            <form method="POST" action="{{ url_for('professionals') }}" id="signatories-form"
+                style="display: flex; flex-direction: column; height: 100%;">
+                <input type="hidden" name="action" value="continue">
+
+                <div style="flex: 1; display: flex; flex-direction: column; gap: 2rem;">
+                    <!-- Radiographer -->
+                    <div class="meta-card">
+                        <div class="meta-label">Radiographer</div>
+                        <select name="radiographer_id">
+                            <option value="">Select Radiographer...</option>
+                            {% for p in profs %}
+                            {% if p.role == 'radiographer' %}
+                            <option value="{{ p.id }}">{{ p.name }} ({{ p.title }})</option>
+                            {% endif %}
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <!-- Referring MD -->
+                    <div class="meta-card">
+                        <div class="meta-label">Referring MD</div>
+                        <select name="md_id">
+                            <option value="">Select Referring MD...</option>
+                            {% for p in profs %}
+                            {% if p.role == 'md' %}
+                            <option value="{{ p.id }}">{{ p.name }} ({{ p.title }})</option>
+                            {% endif %}
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <!-- Radiologist -->
+                    <div class="meta-card">
+                        <div class="meta-label">Reporting Radiologist</div>
+                        <select name="radiologist_id">
+                            <option value="">Select Radiologist...</option>
+                            {% for p in profs %}
+                            {% if p.role == 'radiologist' %}
+                            <option value="{{ p.id }}">{{ p.name }} ({{ p.title }})</option>
+                            {% endif %}
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <div class="action-bar flex-between"
+                    style="border-top: none; padding-top: 0; padding-bottom: 0px; padding-left: 0; padding-right: 0; margin-top: auto;">
+                    <a href="{{ url_for('viewer') }}" class="btn-secondary">
+                        <i data-lucide="arrow-left"></i> Back to Viewer
+                    </a>
+                    <button type="submit" class="btn-primary">
+                        Review & Finalize <i data-lucide="arrow-right"></i>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

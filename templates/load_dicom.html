@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+
+{% block head %}
+<!-- Cornerstone Libraries -->
+<script src="https://unpkg.com/hammerjs@2.0.8/hammer.min.js"></script>
+<script src="https://unpkg.com/dicom-parser@1.8.13/dist/dicomParser.min.js"></script>
+<script src="https://unpkg.com/cornerstone-core@2.6.1/dist/cornerstone.min.js"></script>
+<script src="https://unpkg.com/cornerstone-math@0.1.9/dist/cornerstoneMath.min.js"></script>
+<script
+    src="https://unpkg.com/cornerstone-wado-image-loader@4.1.5/dist/cornerstoneWADOImageLoader.bundle.min.js"></script>
+<script src="https://unpkg.com/cornerstone-tools@6.0.8/dist/cornerstoneTools.js"></script>
+{% endblock %}
+
+{% block content %}
+<main class="workspace-grid" style="grid-template-columns: 1fr; max-width: 600px; margin: 4rem auto;">
+    <section class="panel glass-panel" style="padding: 2rem; text-align: center;">
+        <div class="header-section"
+            style="padding: 0 0 1.5rem 0; border-bottom: 1px solid var(--surface-border); margin-bottom: 1.5rem;">
+            <h2>Step 1: Load DICOM Files</h2>
+            <p>Select the folder containing the patient's `.dcm` files.</p>
+        </div>
+
+        <div
+            style="padding: 2rem; border: 2px dashed rgba(67, 97, 238, 0.4); border-radius: 12px; margin-bottom: 2rem; background: rgba(0,0,0,0.2);">
+            <i data-lucide="upload-cloud"
+                style="width: 48px; height: 48px; color: var(--primary-color); margin-bottom: 1rem;"></i>
+            <p style="margin-bottom: 1rem; color: var(--text-muted);">Choose a directory. All valid DICOM files will be
+                loaded automatically.</p>
+
+            <!-- webkitdirectory enables folder selection -->
+            <input type="file" id="dicom-folder-input" webkitdirectory directory multiple class="hidden">
+            <button class="btn-primary" onclick="document.getElementById('dicom-folder-input').click()"
+                style="margin: 0 auto;">
+                <i data-lucide="folder-search"></i> Select Folder
+            </button>
+        </div>
+
+        <div id="loading-state" class="hidden">
+            <div class="loader-large" style="margin: 0 auto; width: 32px; height: 32px;"></div>
+            <p style="margin-top: 1rem; color: var(--success-color);" id="loading-text">Extracting metadata from
+                headers...</p>
+        </div>
+
+        <!-- Hidden form to POST extracted data to backend -->
+        <form id="metadata-form" method="POST" action="{{ url_for('patient') }}" class="hidden">
+            <input type="hidden" name="name" id="meta-name">
+            <input type="hidden" name="id" id="meta-id">
+            <input type="hidden" name="age" id="meta-age">
+            <input type="hidden" name="sex" id="meta-sex">
+            <input type="hidden" name="modality" id="meta-modality">
+            <input type="hidden" name="study_date" id="meta-study_date">
+        </form>
+
+    </section>
+</main>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    cornerstoneWADOImageLoader.external.cornerstone = cornerstone;
+    cornerstoneWADOImageLoader.external.dicomParser = dicomParser;
+
+    document.getElementById('dicom-folder-input').addEventListener('change', async (evt) => {
+        const files = evt.target.files;
+        if (files.length === 0) return;
+
+        document.getElementById('loading-state').classList.remove('hidden');
+
+        // Find the first valid DICOM file to extract metadata
+        let firstImageId = null;
+        for (let i = 0; i < files.length; i++) {
+            // Some dicom files do not have .dcm extension, try the first file we can find
+            if (!files[i].name.startsWith('.')) { // ignore hidden files like .DS_Store
+                firstImageId = cornerstoneWADOImageLoader.wadouri.fileManager.add(files[i]);
+                break;
+            }
+        }
+
+        if (!firstImageId) {
+            alert("No valid .dcm files found in the selected folder.");
+            document.getElementById('loading-state').classList.add('hidden');
+            return;
+        }
+
+        try {
+            const image = await cornerstone.loadAndCacheImage(firstImageId);
+            extractAndSubmit(image);
+
+            // At this point, we need to pass the actual files to the viewer step. 
+            // Browsers don't let you pass File objects via standard forms easily. 
+            // We'll store the object URLs in sessionStorage so they can be accessed in viewer.html
+
+            // IMPORTANT: For a production app, uploading gigabytes of DICOM to the server is slow.
+            // Client-side rendering is faster. We will save the File objects in the window globally
+            // Or rely on the user selecting the folder again in the viewer step if memory is an issue.
+            // For now, we'll store a flag that patient data was extracted.
+
+        } catch (err) {
+            console.error("Error extracting metadata:", err);
+            alert("Could not read DICOM headers.");
+            document.getElementById('loading-state').classList.add('hidden');
+        }
+    });
+
+    function extractAndSubmit(image) {
+        const getTag = (tag) => {
+            try { return image.data.string(tag) || 'N/A'; }
+            catch { return 'N/A'; }
+        };
+
+        document.getElementById('meta-name').value = getTag('x00100010').replace(/\^/g, ' ');
+        document.getElementById('meta-id').value = getTag('x00100020');
+        document.getElementById('meta-age').value = getTag('x00101010');
+        document.getElementById('meta-sex').value = getTag('x00100040');
+        document.getElementById('meta-modality').value = getTag('x00080060');
+        document.getElementById('meta-study_date').value = getTag('x00080020');
+
+        document.getElementById('loading-text').innerText = "Routing to Patient Data...";
+
+        setTimeout(() => {
+            document.getElementById('metadata-form').submit();
+        }, 1000);
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block content %}
+<main class="workspace-grid"
+    style="grid-template-columns: 1fr; max-width: 800px; margin: 4rem auto; text-align: center;">
+    <section class="panel glass-panel" style="padding: 4rem 2rem; align-items: center; justify-content: center;">
+        <i data-lucide="brain" style="width: 64px; height: 64px; color: var(--primary-color); margin-bottom: 2rem;"></i>
+        <h1
+            style="font-size: 3rem; margin-bottom: 1rem; background: linear-gradient(to right, var(--primary-color), var(--secondary-color)); -webkit-background-clip: text; color: transparent;">
+            Welcome to RadReport+</h1>
+        <p style="font-size: 1.25rem; color: var(--text-muted); margin-bottom: 3rem; max-width: 600px;">
+            The next-generation clinical workflow combining AI-powered reporting with integrated DICOM imaging and
+            formal PDF export capabilities.
+        </p>
+
+        <div style="display: flex; gap: 1rem; justify-content: center;">
+            <a href="{{ url_for('auth') }}" class="btn-primary" style="font-size: 1.1rem; padding: 1rem 2rem;">
+                Get Started <i data-lucide="arrow-right"></i>
+            </a>
+        </div>
+    </section>
+</main>
+{% endblock %}

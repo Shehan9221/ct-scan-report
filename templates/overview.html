@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="workspace-grid" style="grid-template-columns: 1fr;">
+    <div class="panel glass-panel" style="overflow-y: auto;">
+        <div class="header-section flex-between"
+            style="align-items: center; position: sticky; top: 0; background: var(--surface-color); backdrop-filter: var(--glass-blur); border-bottom: 1px solid var(--surface-border); z-index: 10;">
+            <div>
+                <h2>Final Report Overview</h2>
+                <p>Review and finalize the document before downloading PDF.</p>
+            </div>
+            <div class="toolbar">
+                <a href="{{ url_for('professionals') }}" class="btn-secondary">Back</a>
+                <form action="{{ url_for('download_pdf') }}" method="POST" style="margin: 0;" target="_blank">
+                    <button type="submit" class="btn-success">
+                        <i data-lucide="download"></i> Download PDF
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="content-body document-preview">
+
+            {% if letterhead %}
+            <div style="text-align: center; margin-bottom: 2rem; border-bottom: 2px solid #000; padding-bottom: 1rem;">
+                <p style="font-size: 0.8rem; color: gray;">[ Letterhead: {{ letterhead }} ]</p>
+            </div>
+            {% endif %}
+
+            <h1 class="report-title">
+                CT Scan Report</h1>
+
+            <div class="doc-grid">
+                <div>
+                    <strong class="meta-label">Patient Name</strong>
+                    <div class="meta-value">{{ data.patient.name if data.patient else 'N/A' }}</div>
+                </div>
+                <div>
+                    <strong class="meta-label">Patient ID</strong>
+                    <div class="meta-value">{{ data.patient.id if data.patient else 'N/A' }}</div>
+                </div>
+                <div>
+                    <strong class="meta-label">Age / Sex</strong>
+                    <div class="meta-value">{{ data.patient.age if data.patient else '-' }} / {{
+                        data.patient.sex if data.patient else '-' }}</div>
+                </div>
+                <div>
+                    <strong class="meta-label">Study Date</strong>
+                    <div class="meta-value">{{ data.patient.study_date if data.patient else 'N/A' }}</div>
+                </div>
+            </div>
+
+            <div style="margin-bottom: 2rem;">
+                <h3 class="doc-section-title">
+                    Formal Generated Report (Amendments)</h3>
+                <!-- Editing capability for amendments -->
+                <textarea class="amendment-editor" readonly
+                    ondblclick="this.readOnly='';">{{ data.report_text }}</textarea>
+                <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.5rem;"><i data-lucide="edit-3"
+                        style="width: 16px; height: 16px; display: inline-block; vertical-align: text-bottom;"></i>
+                    <em>Double-click the text area above to make manual amendments before printing. Your changes will be
+                        saved in the printed document.</em>
+                </p>
+            </div>
+
+            {% if data.marked_images and data.marked_images|length > 0 %}
+            <div style="margin-bottom: 2rem;">
+                <h3 class="doc-section-title">
+                    Key Images</h3>
+                <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem;">
+                    {% for img in data.marked_images %}
+                    <img src="{{ img }}" style="width: 100%; border: 1px solid #cbd5e1; border-radius: 4px;"
+                        alt="Marked Image">
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            <div style="margin-top: 4rem; display: flex; justify-content: space-between;">
+                <div style="text-align: center;">
+                    <br><br>
+                    <div style="border-top: 1px solid #000; padding-top: 0.5rem; min-width: 200px;">
+                        <strong>Radiographer</strong><br>
+                        {{ data.signatories.radiographer if data.signatories and data.signatories.radiographer else ''
+                        }}
+                    </div>
+                </div>
+                <div style="text-align: center;">
+                    <br><br>
+                    <div style="border-top: 1px solid #000; padding-top: 0.5rem; min-width: 200px;">
+                        <strong>Radiologist</strong><br>
+                        {{ data.signatories.radiologist if data.signatories and data.signatories.radiologist else '' }}
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+{% endblock %}

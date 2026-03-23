@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+
+{% block head %}
+<!-- Cornerstone Libraries -->
+<script src="https://unpkg.com/hammerjs@2.0.8/hammer.min.js"></script>
+<script src="https://unpkg.com/dicom-parser@1.8.13/dist/dicomParser.min.js"></script>
+<script src="https://unpkg.com/cornerstone-core@2.6.1/dist/cornerstone.min.js"></script>
+<script src="https://unpkg.com/cornerstone-math@0.1.9/dist/cornerstoneMath.min.js"></script>
+<script
+    src="https://unpkg.com/cornerstone-wado-image-loader@4.1.5/dist/cornerstoneWADOImageLoader.bundle.min.js"></script>
+<script src="https://unpkg.com/cornerstone-tools@6.0.8/dist/cornerstoneTools.js"></script>
+{% endblock %}
+
+{% block content %}
+<main class="viewer-workspace" id="viewer-workspace"
+    style="flex: 1; display: flex; flex-direction: column; min-height: 0;">
+    <section class="panel glass-panel w-full" style="flex: 1; display: flex; flex-direction: column;">
+        <div class="header-section flex-between">
+            <div>
+                <h2>Step 5: DICOM Viewer & Annotations</h2>
+                <p>Review the imaging, select layout, adjust layers, and <strong
+                        style="color:var(--primary-color);">Mark Image</strong> for the final report.</p>
+            </div>
+            <div class="toolbar">
+                <input type="file" id="dicom-file-input" webkitdirectory directory multiple class="hidden">
+                <button class="btn-secondary" onclick="document.getElementById('dicom-file-input').click()">
+                    <i data-lucide="folder-open"></i> Load DICOMs
+                </button>
+                <select id="layout-select" class="btn-secondary"
+                    style="background: rgba(0,0,0,0.2); color: var(--text-main); border-color: var(--surface-border);">
+                    <option value="1x1">1x1 Grid</option>
+                    <option value="1x2">1x2 Grid</option>
+                    <option value="2x2">2x2 Grid</option>
+                </select>
+                <div style="width: 1px; height: 100%; background: var(--surface-border); margin: 0 0.5rem;"></div>
+                <button class="btn-icon" id="tool-wwwc" title="Contrast/Density (WW/WC)">
+                    <i data-lucide="sun"></i>
+                </button>
+                <button class="btn-icon" id="tool-pan" title="Pan">
+                    <i data-lucide="move"></i>
+                </button>
+                <button class="btn-icon" id="tool-zoom" title="Zoom">
+                    <i data-lucide="zoom-in"></i>
+                </button>
+                <button class="btn-icon" id="tool-roi" title="Elliptical ROI">
+                    <i data-lucide="circle"></i>
+                </button>
+                <div style="width: 1px; height: 100%; background: var(--surface-border); margin: 0 0.5rem;"></div>
+
+                <button class="btn-success" id="btn-mark" onclick="markImage()"
+                    title="Adds the current view layout to the printed report">
+                    <i data-lucide="camera"></i> Mark Current View
+                </button>
+
+                <a href="{{ url_for('professionals') }}" class="btn-primary" id="btn-next-step"
+                    style="margin-left: 1rem;">
+                    Signatures <i data-lucide="arrow-right"></i>
+                </a>
+            </div>
+        </div>
+
+        <div class="content-body"
+            style="padding: 0; overflow: hidden; background: #000; flex: 1; display: flex; position: relative;">
+            <div id="dicom-grid" class="dicom-grid grid-1x1 w-full" style="flex: 1; min-height: 0;">
+                <!-- Viewports injected dynamically -->
+            </div>
+
+            <!-- Toast notification for marking images -->
+            <div id="toast"
+                style="position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--success-color); color: white; padding: 0.5rem 1rem; border-radius: 8px; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 100;">
+                <i data-lucide="check" style="display: inline-block; vertical-align: middle;"></i> View marked for
+                report!
+            </div>
+        </div>
+    </section>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/dicom-viewer.js') }}"></script>
+<script>
+    const markedImages = [];
+
+    // Overriding the dicom-viewer.js logic to handle marking the whole grid canvas
+    // Or extracting individual viewports
+    function markImage() {
+        const grid = document.getElementById('dicom-grid');
+
+        // Use html2canvas or similar to capture the entire dicom-grid div if multiple viewports
+        // Since we are using standard canvas tags via Cornerstone, we can grab the canvas elements.
+        const canvases = grid.querySelectorAll('canvas');
+        if (canvases.length === 0) {
+            alert("No images loaded to mark.");
+            return;
+        }
+
+        // For simplicity and quality, we'll grab the first active canvas. 
+        // In a true 2x2, we'd stitch them, but one is usually enough for key findings.
+        const canvas = canvases[0];
+        const dataUrl = canvas.toDataURL('image/png');
+        markedImages.push(dataUrl);
+
+        // Send to backend silently
+        fetch('{{ url_for("save_marked_images") }}', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ images: markedImages })
+        });
+
+        // Show Toast
+        const toast = document.getElementById('toast');
+        toast.style.opacity = '1';
+        setTimeout(() => toast.style.opacity = '0', 3000);
+    }
+</script>
+{% endblock %}

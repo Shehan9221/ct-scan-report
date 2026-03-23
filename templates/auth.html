@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block content %}
+<main class="workspace-grid" style="grid-template-columns: 1fr; max-width: 500px; margin: 2rem auto;">
+    <section class="panel glass-panel" style="padding: 2rem;">
+        <div class="header-section"
+            style="padding: 0 0 1.5rem 0; border-bottom: 1px solid var(--surface-border); margin-bottom: 1.5rem;">
+            <h2>Authentication</h2>
+            <p>Login or create an account to start.</p>
+        </div>
+
+        <form id="auth-form" method="POST" action="{{ url_for('auth') }}">
+            <input type="hidden" id="action-input" name="action" value="login">
+            <div class="form-group" style="margin-bottom: 1.5rem;">
+                <label for="username">Username</label>
+                <input type="text" id="username" name="username" required
+                    style="background: rgba(0,0,0,0.2); border: 1px solid var(--surface-border); border-radius: 8px; padding: 1rem; color: var(--text-main); font-family: var(--font-main);">
+            </div>
+
+            <div class="form-group" style="margin-bottom: 2rem;">
+                <label for="password">Password</label>
+                <input type="password" id="password" name="password" required>
+            </div>
+
+            <div class="action-bar"
+                style="padding: 0; border: none; display: flex; gap: 1rem; justify-content: space-between;">
+                <button type="submit" onclick="document.getElementById('action-input').value='login'"
+                    class="btn-primary" style="flex: 1; justify-content: center;">
+                    <i data-lucide="log-in"></i> Login
+                </button>
+                <button type="submit" onclick="document.getElementById('action-input').value='signup'"
+                    class="btn-secondary" style="flex: 1; justify-content: center;">
+                    <i data-lucide="user-plus"></i> Sign Up
+                </button>
+            </div>
+        </form>
+    </section>
+</main>
+{% endblock %}

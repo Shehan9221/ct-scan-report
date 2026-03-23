@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RadReport+</title>
+    <!-- Use url_for to load static files in Flask -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    {% block head %}{% endblock %}
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="topbar glass-panel">
+            <div class="brand">
+                <i data-lucide="activity"></i>
+                <span>RadReport+</span>
+            </div>
+            <div class="toolbar" style="gap: 1rem;">
+                <button class="btn-icon" id="theme-toggle" title="Toggle Light/Dark Mode"
+                    onclick="document.body.classList.toggle('light-mode')">
+                    <i data-lucide="sun"></i>
+                </button>
+                {% if current_user.is_authenticated %}
+                <span style="font-size: 0.9rem; margin-right: 1rem;">Welcome, {{ current_user.username }}</span>
+                <a href="{{ url_for('dashboard') }}" class="btn-secondary">Dashboard</a>
+                <a href="{{ url_for('logout') }}" class="btn-icon" title="Logout"><i data-lucide="log-out"></i></a>
+                {% else %}
+                <a href="{{ url_for('auth') }}" class="btn-primary">Login / Signup</a>
+                {% endif %}
+            </div>
+        </header>
+
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="flash-messages" style="display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1rem;">
+            {% for category, message in messages %}
+            <div class="alert alert-{{ category }}"
+                style="padding: 1rem; border-radius: 8px; background: {% if category == 'error' %}var(--danger-color){% else %}var(--success-color){% endif %}; color: white;">
+                {{ message }}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+
+        <!-- Main Content -->
+        {% block content %}{% endblock %}
+    </div>
+
+    <!-- Initialize Icons -->
+    <script>
+        lucide.createIcons();
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+
+</html>
