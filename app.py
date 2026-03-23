@@ -1,4 +1,5 @@
 import os
+import io
 import json
 from flask import Flask, render_template, request, redirect, url_for, flash, session, jsonify, send_file
 from flask_sqlalchemy import SQLAlchemy
@@ -8,9 +9,14 @@ from werkzeug.utils import secure_filename
 import google.generativeai as genai
 import pdfkit
 
+# Configure Gemini API key from environment
+_gemini_key = os.environ.get('GEMINI_API_KEY')
+if _gemini_key:
+    genai.configure(api_key=_gemini_key)
+
 # Initialize Flask App
 app = Flask(__name__)
-app.config['SECRET_KEY'] = 'super-secret-key-change-in-production'
+app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'dev-fallback-key-change-in-prod')
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///neuroscan.db'
 app.config['UPLOAD_FOLDER'] = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'uploads')
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max upload
