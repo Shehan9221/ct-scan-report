@@ -5,3 +5,4 @@ google-generativeai
 pdfkit==1.0.0
 Werkzeug==3.0.1
 gunicorn==21.2.0
+pydicom==2.4.4

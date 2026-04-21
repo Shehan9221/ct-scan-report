@@ -1,6 +1,7 @@
 import os
 import io
 import json
+import requests as _requests
 from flask import Flask, render_template, request, redirect, url_for, flash, session, jsonify, send_file
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import LoginManager, UserMixin, login_user, login_required, logout_user, current_user
@@ -8,9 +9,11 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 import google.generativeai as genai
 import pdfkit
+import pydicom
+import tempfile
 
-# Configure Gemini API key from environment
-_gemini_key = os.environ.get('GEMINI_API_KEY')
+# Configure Gemini API key — env var takes priority, hardcoded fallback for local dev
+_gemini_key = os.environ.get('GEMINI_API_KEY', 'AIzaSyAN0ekAGf-jcebLpMvwisn1-vfWwXZ9Dvg')
 if _gemini_key:
     genai.configure(api_key=_gemini_key)
 
@@ -35,15 +38,26 @@ class User(UserMixin, db.Model):
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(150), unique=True, nullable=False)
     password = db.Column(db.String(150), nullable=False)
-    letterhead_filename = db.Column(db.String(255), nullable=True) # stores filename in uploads/ 
+    letterhead_filename = db.Column(db.String(255), nullable=True)
     professionals = db.relationship('ProfessionalDetails', backref='user', lazy=True)
+    reports = db.relationship('Report', backref='user', lazy=True)
 
 class ProfessionalDetails(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
-    role = db.Column(db.String(50), nullable=False)    # 'radiographer', 'md', 'radiologist'
+    role = db.Column(db.String(50), nullable=False)
     name = db.Column(db.String(150), nullable=False)
-    title = db.Column(db.String(150), nullable=True)   # e.g., 'MD, PhD'
+    title = db.Column(db.String(150), nullable=True)
+
+class Report(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    created_at = db.Column(db.DateTime, default=db.func.now())
+    patient_name = db.Column(db.String(200), nullable=True)
+    patient_id = db.Column(db.String(100), nullable=True)
+    modality = db.Column(db.String(50), nullable=True)
+    study_date = db.Column(db.String(50), nullable=True)
+    report_json = db.Column(db.Text, nullable=True)  # full report_data serialized as JSON
 
 @login_manager.user_loader
 def load_user(user_id):
@@ -62,7 +76,7 @@ def welcome():
 def auth():
     # Login & Signup handler
     if request.method == 'POST':
-        print(f"DEBUG FORM SUBMISSION: {request.form}", flush=True)
+        print(f"DEBUG FORM SUBMISSION: {request.form}")
         action = request.form.get('action')
         username = request.form.get('username')
         password = request.form.get('password')
@@ -108,36 +122,218 @@ def dashboard():
                 flash("Letterhead updated successfully.", "success")
     return render_template('dashboard.html')
 
-@app.route('/load_dicom')
+@app.route('/api/extract_dicom_meta', methods=['POST'])
 @login_required
-def load_dicom():
-    # Step 3: Purely data ingestion and header reading
-    # We clear previous active session report data
-    session.pop('report_data', None) 
-    return render_template('load_dicom.html')
+def extract_dicom_meta():
+    """Accept a DICOM file upload and return extracted metadata as JSON."""
+    if 'dicom_file' not in request.files:
+        return jsonify({'error': 'No file provided'}), 400
+    
+    file = request.files['dicom_file']
+    if file.filename == '':
+        return jsonify({'error': 'Empty filename'}), 400
+
+    try:
+        # Write to temp file so pydicom can read it
+        with tempfile.NamedTemporaryFile(suffix='.dcm', delete=False) as tmp:
+            file.save(tmp.name)
+            tmp_path = tmp.name
+
+        ds = pydicom.dcmread(tmp_path, force=True)
+        os.unlink(tmp_path)  # clean up temp file
+
+        def safe_get(tag, default=''):
+            try:
+                val = getattr(ds, tag, None)
+                if val is None:
+                    return default
+                return str(val).strip()
+            except Exception:
+                return default
+
+        # Parse patient age – DICOM stores as '035Y', '6M', etc.
+        raw_age = safe_get('PatientAge')
+        if raw_age and raw_age[-1].isalpha():
+            age_num = raw_age[:-1].lstrip('0') or '0'
+            age_unit = {'Y': 'years', 'M': 'months', 'D': 'days'}.get(raw_age[-1].upper(), '')
+            age_display = f"{age_num} {age_unit}".strip()
+        else:
+            age_display = raw_age
+
+        # Parse patient name
+        pn = safe_get('PatientName')
+        if pn:
+            # pydicom returns PersonName object; convert to readable string
+            pn = str(pn).replace('^', ' ').strip()
+
+        # Parse study date YYYYMMDD -> YYYY-MM-DD
+        study_date = safe_get('StudyDate')
+        if len(study_date) == 8 and study_date.isdigit():
+            study_date = f"{study_date[:4]}-{study_date[4:6]}-{study_date[6:]}"
+
+        meta = {
+            'name': pn,
+            'id': safe_get('PatientID'),
+            'age': age_display,
+            'sex': safe_get('PatientSex'),
+            'modality': safe_get('Modality'),
+            'study_date': study_date,
+            'series_description': safe_get('SeriesDescription'),
+            'study_description': safe_get('StudyDescription'),
+            'institution': safe_get('InstitutionName'),
+            'manufacturer': safe_get('Manufacturer'),
+            'body_part': safe_get('BodyPartExamined'),
+            'accession_number': safe_get('AccessionNumber'),
+            'referring_physician': str(getattr(ds, 'ReferringPhysicianName', '') or '').replace('^', ' ').strip(),
+            'rows': safe_get('Rows'),
+            'columns': safe_get('Columns'),
+            'slice_thickness': safe_get('SliceThickness'),
+            'kvp': safe_get('KVP'),
+            'pixel_spacing': ', '.join(str(v) for v in getattr(ds, 'PixelSpacing', [])) or '',
+        }
+        return jsonify({'status': 'ok', 'meta': meta})
+
+    except Exception as e:
+        return jsonify({'error': f'Failed to read DICOM: {str(e)}'}), 500
+
+
+def _get_gemini_models():
+    """Query the Gemini models list and return all capable models in priority order."""
+    try:
+        r = _requests.get(
+            f'https://generativelanguage.googleapis.com/v1beta/models?key={_gemini_key}',
+            timeout=15
+        )
+        r.raise_for_status()
+        models = r.json().get('models', [])
+        capable = [m['name'] for m in models
+                   if 'generateContent' in m.get('supportedGenerationMethods', [])]
+
+        # Sort by preference
+        priority = ['gemini-1.5-flash', 'gemini-1.5-pro', 'gemini-2.0-flash',
+                    'gemini-2.0-flash-lite', 'gemini-pro', 'gemini']
+        ordered = []
+        for pref in priority:
+            for m in capable:
+                if pref in m and m not in ordered:
+                    ordered.append(m)
+        # Append any remaining capable models not already listed
+        for m in capable:
+            if m not in ordered:
+                ordered.append(m)
+        return ordered
+    except Exception:
+        return []
+
+
+def _gemini_generate(prompt, temperature=0.2):
+    """Call Gemini generateContent, falling through models on 429/404."""
+    models = _get_gemini_models()
+    if not models:
+        raise RuntimeError('No Gemini models available for this API key.')
+
+    last_error = None
+    for model in models:
+        model_id = model.split('/')[-1]
+        url = (f'https://generativelanguage.googleapis.com/v1beta/models/'
+               f'{model_id}:generateContent?key={_gemini_key}')
+        try:
+            resp = _requests.post(url, json={
+                'contents': [{'parts': [{'text': prompt}]}],
+                'generationConfig': {'temperature': temperature}
+            }, timeout=60)
+            if resp.status_code in (429, 404, 503):
+                last_error = f'{resp.status_code} on {model_id}'
+                continue  # try next model
+            resp.raise_for_status()
+            result = resp.json()
+            return result['candidates'][0]['content']['parts'][0]['text'].strip()
+        except Exception as e:
+            last_error = str(e)
+            continue
+
+    raise RuntimeError(f'All models exhausted. Last error: {last_error}')
+
+
+@app.route('/api/generate_report', methods=['POST'])
+@login_required
+def generate_report_api():
+    """Generate a clinical CT report using Gemini REST API."""
+    if not _gemini_key:
+        return jsonify({'error': 'Gemini API key not configured on server.'}), 503
+
+    data = request.json or {}
+    history  = data.get('history',  '').strip()
+    findings = data.get('findings', '').strip()
+    if not history or not findings:
+        return jsonify({'error': 'Both history and findings are required.'}), 400
+
+    system_prompt = (
+        'You are a highly experienced radiologist. The provided \'History\' and \'Findings\' are typed in short-form. '
+        'Expand these into a standard, formal CT scan report without adding unnatural embellishments or fabricating clinical details. '
+        'Convert medical abbreviations into standard medical prose, but maintain a concise, professional clinical tone. '
+        'Structure the complete report strictly into: CLINICAL INDICATION, TECHNIQUE, FINDINGS, IMPRESSION. '
+        'Output ONLY the finalized report text.'
+    )
+    full_prompt = f'{system_prompt}\n\nHistory: {history}\nFindings: {findings}'
+
+    try:
+        text = _gemini_generate(full_prompt, temperature=0.2)
+        return jsonify({'status': 'ok', 'report': text})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/refine_report', methods=['POST'])
+@login_required
+def refine_report_api():
+    """Refine an existing report draft using Gemini REST API."""
+    if not _gemini_key:
+        return jsonify({'error': 'Gemini API key not configured on server.'}), 503
+
+    data = request.json or {}
+    draft       = data.get('draft',       '').strip()
+    instruction = data.get('instruction', '').strip()
+    if not draft or not instruction:
+        return jsonify({'error': 'Both draft and instruction are required.'}), 400
+
+    prompt = (
+        'Refine the draft medical report according to the instruction. '
+        'Retain the exact structure (CLINICAL INDICATION, TECHNIQUE, FINDINGS, IMPRESSION). '
+        f'Output ONLY the finalized text.\n\nDraft:\n{draft}\n\nInstruction: {instruction}'
+    )
+
+    try:
+        text = _gemini_generate(prompt, temperature=0.1)
+        return jsonify({'status': 'ok', 'report': text})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
 
 @app.route('/patient', methods=['GET', 'POST'])
 @login_required
 def patient():
-    # Step 4: Review and Edit Extracted Patient Data
+    # Step 2: Review and Edit Patient Data (optionally extracted from DICOM)
     if request.method == 'POST':
-        # Save edited patient data to session
         patient_data = {
             'name': request.form.get('name'),
             'id': request.form.get('id'),
             'age': request.form.get('age'),
             'sex': request.form.get('sex'),
             'modality': request.form.get('modality'),
-            'study_date': request.form.get('study_date')
+            'study_date': request.form.get('study_date'),
+            'series_description': request.form.get('series_description', ''),
+            'study_description': request.form.get('study_description', ''),
+            'institution': request.form.get('institution', ''),
+            'body_part': request.form.get('body_part', ''),
+            'accession_number': request.form.get('accession_number', ''),
+            'referring_physician': request.form.get('referring_physician', ''),
         }
-        
         report_data = session.get('report_data', {})
         report_data['patient'] = patient_data
         session['report_data'] = report_data
         return redirect(url_for('report'))
 
-    # If GET, we pass the data extracted from previous JS step via query or localstorage fallback
-    # But usually, it's better if frontend handles it and posts to /patient.
     return render_template('patient.html')
 
 @app.route('/report', methods=['GET', 'POST'])
@@ -221,10 +417,41 @@ def professionals():
 @app.route('/overview')
 @login_required
 def overview():
-    # Step 8: Assemble all parts for final preview
+    # Final step: Assemble all parts for final preview and persist report
     report_data = session.get('report_data', {})
     letterhead = current_user.letterhead_filename
+
+    # Persist report to DB if it has patient data
+    patient = report_data.get('patient', {})
+    if patient.get('name') or patient.get('id'):
+        record = Report(
+            user_id=current_user.id,
+            patient_name=patient.get('name', ''),
+            patient_id=patient.get('id', ''),
+            modality=patient.get('modality', ''),
+            study_date=patient.get('study_date', ''),
+            report_json=json.dumps(report_data)
+        )
+        db.session.add(record)
+        db.session.commit()
+
     return render_template('overview.html', data=report_data, letterhead=letterhead)
+
+@app.route('/history')
+@login_required
+def history():
+    """Show all past reports for the logged-in user."""
+    reports = Report.query.filter_by(user_id=current_user.id).order_by(Report.created_at.desc()).all()
+    return render_template('history.html', reports=reports)
+
+@app.route('/history/<int:report_id>')
+@login_required
+def history_detail(report_id):
+    """Show a single past report in full."""
+    record = Report.query.filter_by(id=report_id, user_id=current_user.id).first_or_404()
+    report_data = json.loads(record.report_json or '{}')
+    letterhead = current_user.letterhead_filename
+    return render_template('overview.html', data=report_data, letterhead=letterhead, readonly=True)
 
 @app.route('/download_pdf', methods=['POST'])
 @login_required

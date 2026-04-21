@@ -1,23 +1,359 @@
 {% extends "base.html" %}
 
+{% block head %}
+<style>
+    /* ── Welcome Page Enhancements ── */
+    .welcome-hero {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 5rem 2rem 3rem;
+        overflow: hidden;
+    }
+
+    /* Ambient glow rings */
+    .welcome-hero::before {
+        content: '';
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 600px;
+        height: 600px;
+        background: radial-gradient(circle, rgba(0, 240, 255, 0.06) 0%, transparent 70%);
+        pointer-events: none;
+        animation: pulse-glow 4s ease-in-out infinite;
+    }
+
+    @keyframes pulse-glow {
+
+        0%,
+        100% {
+            opacity: 0.6;
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        50% {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1.08);
+        }
+    }
+
+    .badge-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        background: rgba(0, 240, 255, 0.08);
+        border: 1px solid rgba(0, 240, 255, 0.25);
+        color: var(--primary-color);
+        font-size: 0.78rem;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        padding: 0.35rem 0.9rem;
+        border-radius: 100px;
+        margin-bottom: 1.75rem;
+    }
+
+    .badge-pill .dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--primary-color);
+        animation: blink 1.4s ease-in-out infinite;
+    }
+
+    @keyframes blink {
+
+        0%,
+        100% {
+            opacity: 1;
+        }
+
+        50% {
+            opacity: 0.3;
+        }
+    }
+
+    .hero-title {
+        font-size: clamp(2.4rem, 5vw, 3.8rem);
+        font-weight: 800;
+        line-height: 1.15;
+        letter-spacing: -0.02em;
+        margin-bottom: 1.25rem;
+        background: linear-gradient(135deg, #fff 30%, var(--primary-color) 70%, var(--secondary-color) 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+    }
+
+    .hero-subtitle {
+        font-size: 1.1rem;
+        color: var(--text-muted);
+        max-width: 580px;
+        line-height: 1.75;
+        margin-bottom: 2.5rem;
+    }
+
+    .hero-cta-group {
+        display: flex;
+        gap: 1rem;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin-bottom: 4rem;
+    }
+
+    .btn-cta {
+        font-size: 1rem;
+        padding: 0.9rem 2rem;
+        border-radius: 10px;
+        font-weight: 600;
+    }
+
+    /* Stats bar */
+    .stats-bar {
+        display: flex;
+        gap: 3rem;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin-bottom: 4.5rem;
+        padding: 1.5rem 2rem;
+        background: var(--surface-color);
+        border: 1px solid var(--surface-border);
+        border-radius: 16px;
+        backdrop-filter: var(--glass-blur);
+        -webkit-backdrop-filter: var(--glass-blur);
+        max-width: 700px;
+        width: 100%;
+    }
+
+    .stat-item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.2rem;
+    }
+
+    .stat-value {
+        font-size: 1.6rem;
+        font-weight: 700;
+        color: var(--primary-color);
+        line-height: 1;
+    }
+
+    .stat-label {
+        font-size: 0.78rem;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        font-weight: 500;
+    }
+
+    /* Feature cards */
+    .features-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 1.25rem;
+        max-width: 1000px;
+        width: 100%;
+        padding: 0 1rem;
+    }
+
+    .feature-card {
+        background: var(--surface-color);
+        border: 1px solid var(--surface-border);
+        border-radius: 14px;
+        padding: 1.75rem;
+        text-align: left;
+        backdrop-filter: var(--glass-blur);
+        -webkit-backdrop-filter: var(--glass-blur);
+        transition: border-color 0.25s, transform 0.25s, box-shadow 0.25s;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .feature-card::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 2px;
+        background: linear-gradient(90deg, var(--secondary-color), var(--primary-color));
+        opacity: 0;
+        transition: opacity 0.25s;
+    }
+
+    .feature-card:hover {
+        transform: translateY(-4px);
+        border-color: rgba(0, 240, 255, 0.2);
+        box-shadow: 0 16px 48px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(0, 240, 255, 0.08);
+    }
+
+    .feature-card:hover::after {
+        opacity: 1;
+    }
+
+    .feature-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+        border-radius: 10px;
+        margin-bottom: 1.1rem;
+    }
+
+    .feature-card h3 {
+        font-size: 1rem;
+        font-weight: 650;
+        margin-bottom: 0.5rem;
+        color: var(--text-main);
+    }
+
+    .feature-card p {
+        font-size: 0.875rem;
+        color: var(--text-muted);
+        line-height: 1.7;
+    }
+
+    /* Divider with label */
+    .section-divider {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        max-width: 1000px;
+        width: 100%;
+        padding: 0 1rem;
+        margin-bottom: 1.5rem;
+    }
+
+    .section-divider::before,
+    .section-divider::after {
+        content: '';
+        flex: 1;
+        height: 1px;
+        background: var(--surface-border);
+    }
+
+    .section-divider span {
+        font-size: 0.75rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: var(--text-muted);
+        white-space: nowrap;
+    }
+</style>
+{% endblock %}
+
 {% block content %}
-<main class="workspace-grid"
-    style="grid-template-columns: 1fr; max-width: 800px; margin: 4rem auto; text-align: center;">
-    <section class="panel glass-panel" style="padding: 4rem 2rem; align-items: center; justify-content: center;">
-        <i data-lucide="brain" style="width: 64px; height: 64px; color: var(--primary-color); margin-bottom: 2rem;"></i>
-        <h1
-            style="font-size: 3rem; margin-bottom: 1rem; background: linear-gradient(to right, var(--primary-color), var(--secondary-color)); -webkit-background-clip: text; color: transparent;">
-            Welcome to RadReport+</h1>
-        <p style="font-size: 1.25rem; color: var(--text-muted); margin-bottom: 3rem; max-width: 600px;">
-            The next-generation clinical workflow combining AI-powered reporting with integrated DICOM imaging and
-            formal PDF export capabilities.
+<main style="flex:1; display:flex; flex-direction:column; align-items:center; overflow-y:auto;">
+
+    <!-- ── HERO ── -->
+    <div class="welcome-hero">
+        <span class="badge-pill"><span class="dot"></span> AI-Powered Clinical Platform</span>
+
+        <h1 class="hero-title">
+            Radiology Reporting,<br>Reimagined.
+        </h1>
+
+        <p class="hero-subtitle">
+            RadReport+ unifies AI-assisted clinical write-ups, DICOM image
+            viewing, and formal PDF export into a single, streamlined workflow
+            built for modern radiology practice.
         </p>
 
-        <div style="display: flex; gap: 1rem; justify-content: center;">
-            <a href="{{ url_for('auth') }}" class="btn-primary" style="font-size: 1.1rem; padding: 1rem 2rem;">
-                Get Started <i data-lucide="arrow-right"></i>
+        <div class="hero-cta-group">
+            <a href="{{ url_for('auth') }}" class="btn-primary btn-cta">
+                <i data-lucide="arrow-right"></i> Get Started Free
+            </a>
+            <a href="{{ url_for('auth') }}" class="btn-secondary btn-cta">
+                <i data-lucide="log-in"></i> Sign In
             </a>
         </div>
-    </section>
+
+        <!-- Stats -->
+        <div class="stats-bar">
+            <div class="stat-item">
+                <span class="stat-value">7</span>
+                <span class="stat-label">Workflow Steps</span>
+            </div>
+            <div class="stat-item" style="border-left:1px solid var(--surface-border); padding-left:3rem;">
+                <span class="stat-value">AI</span>
+                <span class="stat-label">Gemini Powered</span>
+            </div>
+            <div class="stat-item" style="border-left:1px solid var(--surface-border); padding-left:3rem;">
+                <span class="stat-value">PDF</span>
+                <span class="stat-label">Formal Export</span>
+            </div>
+            <div class="stat-item" style="border-left:1px solid var(--surface-border); padding-left:3rem;">
+                <span class="stat-value">DICOM</span>
+                <span class="stat-label">Image Viewer</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── FEATURES ── -->
+    <div class="section-divider">
+        <span>Platform Capabilities</span>
+    </div>
+
+    <div class="features-grid" style="margin-bottom: 4rem;">
+        <div class="feature-card">
+            <div class="feature-icon" style="background: rgba(0, 240, 255, 0.1);">
+                <i data-lucide="brain" style="width:22px;height:22px;color:var(--primary-color);"></i>
+            </div>
+            <h3>AI Report Generation</h3>
+            <p>Leverage Gemini AI to transform short clinical notes into formal, medically-precise prose in seconds.</p>
+        </div>
+
+        <div class="feature-card">
+            <div class="feature-icon" style="background: rgba(67, 97, 238, 0.12);">
+                <i data-lucide="monitor" style="width:22px;height:22px;color:var(--secondary-color);"></i>
+            </div>
+            <h3>Integrated DICOM Viewer</h3>
+            <p>View, annotate, and navigate DICOM images directly in the browser without external software dependencies.
+            </p>
+        </div>
+
+        <div class="feature-card">
+            <div class="feature-icon" style="background: rgba(16, 185, 129, 0.1);">
+                <i data-lucide="file-text" style="width:22px;height:22px;color:var(--success-color);"></i>
+            </div>
+            <h3>Formal PDF Export</h3>
+            <p>Generate stamped, letterhead-formatted clinical reports ready for institutional sign-off and archiving.
+            </p>
+        </div>
+
+        <div class="feature-card">
+            <div class="feature-icon" style="background: rgba(0, 240, 255, 0.1);">
+                <i data-lucide="users" style="width:22px;height:22px;color:var(--primary-color);"></i>
+            </div>
+            <h3>Multi-Signatory Workflow</h3>
+            <p>Capture radiologist and consultant sign-off in a structured, auditable review pipeline.</p>
+        </div>
+
+        <div class="feature-card">
+            <div class="feature-icon" style="background: rgba(67, 97, 238, 0.12);">
+                <i data-lucide="shield-check" style="width:22px;height:22px;color:var(--secondary-color);"></i>
+            </div>
+            <h3>Secure Authentication</h3>
+            <p>Role-aware login system with session management keeps patient data safe and access controlled.</p>
+        </div>
+
+        <div class="feature-card">
+            <div class="feature-icon" style="background: rgba(16, 185, 129, 0.1);">
+                <i data-lucide="layers" style="width:22px;height:22px;color:var(--success-color);"></i>
+            </div>
+            <h3>Guided Clinical Steps</h3>
+            <p>An intuitive step-by-step sidebar guides clinicians from DICOM upload through to final report approval.
+            </p>
+        </div>
+    </div>
+
 </main>
 {% endblock %}

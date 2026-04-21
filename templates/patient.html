@@ -1,74 +1,299 @@
 {% extends "base.html" %}
 
 {% block content %}
-<main class="workspace-grid" style="grid-template-columns: 1fr; max-width: 800px; margin: 2rem auto;">
+<main style="max-width: 860px; margin: 2rem auto; padding: 0 1.25rem;">
+
+    <!-- ── Patient Details Form ── -->
     <section class="panel glass-panel" style="padding: 2rem;">
-        <div class="header-section"
-            style="padding: 0 0 1.5rem 0; border-bottom: 1px solid var(--surface-border); margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center;">
-            <div>
-                <h2>Step 2: Patient Information</h2>
-                <p>Verify and edit the metadata extracted from the DICOM headers.</p>
+
+        <!-- Header -->
+        <div style="padding-bottom: 1.25rem; border-bottom: 1px solid var(--surface-border); margin-bottom: 1.5rem;">
+            <!-- Title row -->
+            <div style="margin-bottom: 0.75rem;">
+                <h2 style="margin: 0 0 0.25rem;">Patient Details</h2>
+                <p style="margin: 0; color: var(--text-muted); font-size: 0.85rem;">Review and edit patient information
+                    before generating the report</p>
             </div>
-            <div
-                style="color: var(--success-color); font-weight: 500; display: flex; align-items: center; gap: 0.5rem;">
-                <i data-lucide="check-circle"></i> Extraction Complete
+            <!-- Controls row -->
+            <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                <!-- Status feedback -->
+                <div id="extract-status"
+                    style="display:none; align-items:center; gap:0.5rem; font-size:0.8rem; flex:1; min-width:0; overflow:hidden;">
+                    <div id="extract-spinner"
+                        style="display:none; align-items:center; gap:0.4rem; color:var(--text-muted); flex-shrink:0;">
+                        <div
+                            style="width:13px;height:13px;border:2px solid var(--primary-color);border-top-color:transparent;border-radius:50%;animation:spin 0.8s linear infinite;">
+                        </div>
+                        Reading…
+                    </div>
+                    <div id="extract-success"
+                        style="display:none; align-items:center; gap:0.4rem; color:var(--success-color); font-weight:500; overflow:hidden;">
+                        <i data-lucide="check-circle" style="width:14px;height:14px;flex-shrink:0;"></i>
+                        <span id="extracted-filename"
+                            style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+                        <span style="flex-shrink:0;">— loaded</span>
+                    </div>
+                    <div id="extract-error"
+                        style="display:none; align-items:center; gap:0.4rem; color:var(--danger-color);">
+                        <i data-lucide="alert-circle" style="width:14px;height:14px;flex-shrink:0;"></i>
+                        <span id="extract-error-msg"></span>
+                    </div>
+                </div>
+                <!-- Import button -->
+                <button type="button" onclick="document.getElementById('dicom-file-input').click()"
+                    style="display:flex;align-items:center;gap:0.45rem;padding:0.45rem 0.9rem;border-radius:8px;border:1px solid var(--surface-border);background:rgba(99,102,241,0.1);color:var(--primary-color);font-size:0.8rem;font-weight:600;cursor:pointer;white-space:nowrap;transition:background 0.15s,border-color 0.15s;flex-shrink:0;"
+                    onmouseover="this.style.background='rgba(99,102,241,0.2)';this.style.borderColor='var(--primary-color)';"
+                    onmouseout="this.style.background='rgba(99,102,241,0.1)';this.style.borderColor='var(--surface-border)';">
+                    <i data-lucide="file-scan" style="width:13px;height:13px;"></i>
+                    Import from DICOM
+                </button>
+                <input type="file" id="dicom-file-input" accept=".dcm,application/dicom" style="display:none;"
+                    onchange="extractFromDicom(this.files[0])">
             </div>
         </div>
 
-        <form method="POST" action="{{ url_for('patient') }}">
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 2rem;">
+        <!-- Tech badges (shown after extraction) -->
+        <div id="tech-details" style="display:none; flex-wrap:wrap; gap:0.4rem; margin-bottom:1.25rem;"
+            class="tech-badges"></div>
+
+        <form method="POST" action="{{ url_for('patient') }}" id="patient-form">
+
+            <!-- Section: Patient Identity -->
+            <p
+                style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-muted);margin:0 0 0.85rem;">
+                Patient Identity</p>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem;">
                 <div class="form-group">
                     <label for="name">Patient Name</label>
                     <input type="text" id="name" name="name"
-                        value="{{ session.get('report_data', {}).get('patient', {}).get('name', '') }}" required
-                        style="background: rgba(0,0,0,0.2); border: 1px solid var(--surface-border); border-radius: 8px; padding: 1rem; color: var(--text-main);">
+                        value="{{ session.get('report_data', {}).get('patient', {}).get('name', '') }}"
+                        placeholder="e.g. John Smith" class="form-input">
                 </div>
-
                 <div class="form-group">
                     <label for="id">Patient ID</label>
                     <input type="text" id="id" name="id"
-                        value="{{ session.get('report_data', {}).get('patient', {}).get('id', '') }}" required
-                        style="background: rgba(0,0,0,0.2); border: 1px solid var(--surface-border); border-radius: 8px; padding: 1rem; color: var(--text-main);">
+                        value="{{ session.get('report_data', {}).get('patient', {}).get('id', '') }}"
+                        placeholder="e.g. PT-00123" class="form-input">
                 </div>
-
                 <div class="form-group">
                     <label for="age">Age</label>
                     <input type="text" id="age" name="age"
-                        value="{{ session.get('report_data', {}).get('patient', {}).get('age', '') }}" required
-                        style="background: rgba(0,0,0,0.2); border: 1px solid var(--surface-border); border-radius: 8px; padding: 1rem; color: var(--text-main);">
+                        value="{{ session.get('report_data', {}).get('patient', {}).get('age', '') }}"
+                        placeholder="e.g. 45 years" class="form-input">
                 </div>
-
                 <div class="form-group">
                     <label for="sex">Sex</label>
-                    <input type="text" id="sex" name="sex"
-                        value="{{ session.get('report_data', {}).get('patient', {}).get('sex', '') }}" required
-                        style="background: rgba(0,0,0,0.2); border: 1px solid var(--surface-border); border-radius: 8px; padding: 1rem; color: var(--text-main);">
+                    <select id="sex" name="sex" class="form-input">
+                        <option value="">— Select —</option>
+                        <option value="M" {% if session.get('report_data',{}).get('patient',{}).get('sex','')=='M'
+                            %}selected{% endif %}>Male</option>
+                        <option value="F" {% if session.get('report_data',{}).get('patient',{}).get('sex','')=='F'
+                            %}selected{% endif %}>Female</option>
+                        <option value="O" {% if session.get('report_data',{}).get('patient',{}).get('sex','') not in
+                            ['M','F',''] %}selected{% endif %}>Other</option>
+                    </select>
                 </div>
-
                 <div class="form-group">
-                    <label for="study_date">Study Date</label>
-                    <input type="text" id="study_date" name="study_date"
-                        value="{{ session.get('report_data', {}).get('patient', {}).get('study_date', '') }}" required
-                        style="background: rgba(0,0,0,0.2); border: 1px solid var(--surface-border); border-radius: 8px; padding: 1rem; color: var(--text-main);">
+                    <label for="referring_physician">Referring Physician</label>
+                    <input type="text" id="referring_physician" name="referring_physician"
+                        value="{{ session.get('report_data', {}).get('patient', {}).get('referring_physician', '') }}"
+                        placeholder="e.g. Dr. Sarah Lee" class="form-input">
                 </div>
-
                 <div class="form-group">
-                    <label for="modality">Modality</label>
-                    <input type="text" id="modality" name="modality"
-                        value="{{ session.get('report_data', {}).get('patient', {}).get('modality', '') }}" required
-                        style="background: rgba(0,0,0,0.2); border: 1px solid var(--surface-border); border-radius: 8px; padding: 1rem; color: var(--text-main);">
+                    <label for="accession_number">Accession Number</label>
+                    <input type="text" id="accession_number" name="accession_number"
+                        value="{{ session.get('report_data', {}).get('patient', {}).get('accession_number', '') }}"
+                        placeholder="e.g. ACC-202400042" class="form-input">
                 </div>
             </div>
 
-            <div class="action-bar" style="padding: 1.5rem 0 0 0; display: flex; justify-content: space-between;">
-                <a href="{{ url_for('load_dicom') }}" class="btn-secondary">
-                    <i data-lucide="arrow-left"></i> Reload DICOMs
+            <!-- Section: Study Details -->
+            <p
+                style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-muted);margin:0 0 0.85rem;">
+                Study Details</p>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem;">
+                <div class="form-group">
+                    <label for="modality">Modality</label>
+                    <input type="text" id="modality" name="modality"
+                        value="{{ session.get('report_data', {}).get('patient', {}).get('modality', '') }}"
+                        placeholder="e.g. CT" class="form-input">
+                </div>
+                <div class="form-group">
+                    <label for="study_date">Study Date</label>
+                    <input type="text" id="study_date" name="study_date"
+                        value="{{ session.get('report_data', {}).get('patient', {}).get('study_date', '') }}"
+                        placeholder="e.g. 2024-01-15" class="form-input">
+                </div>
+                <div class="form-group">
+                    <label for="body_part">Body Part Examined</label>
+                    <input type="text" id="body_part" name="body_part"
+                        value="{{ session.get('report_data', {}).get('patient', {}).get('body_part', '') }}"
+                        placeholder="e.g. HEAD" class="form-input">
+                </div>
+                <div class="form-group">
+                    <label for="institution">Institution</label>
+                    <input type="text" id="institution" name="institution"
+                        value="{{ session.get('report_data', {}).get('patient', {}).get('institution', '') }}"
+                        placeholder="e.g. City General Hospital" class="form-input">
+                </div>
+                <div class="form-group" style="grid-column: 1 / -1;">
+                    <label for="series_description">Series / Study Description</label>
+                    <input type="text" id="series_description" name="series_description"
+                        value="{{ session.get('report_data', {}).get('patient', {}).get('series_description', '') }}"
+                        placeholder="e.g. Brain without contrast" class="form-input">
+                </div>
+                <input type="hidden" name="study_description" id="study_description"
+                    value="{{ session.get('report_data', {}).get('patient', {}).get('study_description', '') }}">
+            </div>
+
+            <!-- Action bar -->
+            <div
+                style="display: flex; justify-content: space-between; align-items: center; padding-top: 1.25rem; border-top: 1px solid var(--surface-border);">
+                <a href="{{ url_for('dashboard') }}" class="btn-secondary">
+                    <i data-lucide="arrow-left"></i> Dashboard
                 </a>
                 <button type="submit" class="btn-primary">
-                    Proceed to Report Synthesis <i data-lucide="arrow-right"></i>
+                    Proceed to Clinical Findings <i data-lucide="arrow-right"></i>
                 </button>
             </div>
         </form>
     </section>
 </main>
+
+<style>
+    @keyframes spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    .form-input {
+        background: rgba(0, 0, 0, 0.2);
+        border: 1px solid var(--surface-border);
+        border-radius: 8px;
+        padding: 0.75rem 1rem;
+        color: var(--text-main);
+        width: 100%;
+        box-sizing: border-box;
+        font-size: 0.9rem;
+        transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .form-input:focus {
+        outline: none;
+        border-color: var(--primary-color);
+        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+    }
+
+    .form-group label {
+        display: block;
+        margin-bottom: 0.4rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+    }
+
+    .tech-badges .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        background: rgba(99, 102, 241, 0.1);
+        border: 1px solid rgba(99, 102, 241, 0.2);
+        border-radius: 20px;
+        padding: 0.2rem 0.65rem;
+        font-size: 0.72rem;
+        color: var(--text-muted);
+    }
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    async function extractFromDicom(file) {
+        if (!file) return;
+
+        const statusEl = document.getElementById('extract-status');
+        const spinner = document.getElementById('extract-spinner');
+        const successEl = document.getElementById('extract-success');
+        const errorEl = document.getElementById('extract-error');
+        const techDiv = document.getElementById('tech-details');
+
+        statusEl.style.display = 'flex';
+        spinner.style.display = 'flex';
+        successEl.style.display = 'none';
+        errorEl.style.display = 'none';
+        techDiv.style.display = 'none';
+
+        const formData = new FormData();
+        formData.append('dicom_file', file);
+
+        try {
+            const resp = await fetch('/api/extract_dicom_meta', { method: 'POST', body: formData });
+            const data = await resp.json();
+
+            spinner.style.display = 'none';
+
+            if (data.error) {
+                errorEl.style.display = 'flex';
+                document.getElementById('extract-error-msg').textContent = data.error;
+                return;
+            }
+
+            const m = data.meta;
+            const set = (id, val) => { const el = document.getElementById(id); if (el && val) el.value = val; };
+            set('name', m.name);
+            set('id', m.id);
+            set('age', m.age);
+            set('modality', m.modality);
+            set('study_date', m.study_date);
+            set('series_description', m.series_description || m.study_description);
+            set('study_description', m.study_description);
+            set('institution', m.institution);
+            set('body_part', m.body_part);
+            set('accession_number', m.accession_number);
+            set('referring_physician', m.referring_physician);
+
+            const sexEl = document.getElementById('sex');
+            if (sexEl && m.sex) {
+                const opt = [...sexEl.options].find(o => o.value === m.sex);
+                if (opt) opt.selected = true;
+            }
+
+            successEl.style.display = 'flex';
+            document.getElementById('extracted-filename').textContent = file.name;
+
+            // Tech badges
+            const badges = [];
+            if (m.manufacturer) badges.push(`<span class="badge"><i data-lucide="cpu" style="width:10px;height:10px;"></i> ${m.manufacturer}</span>`);
+            if (m.rows && m.columns) badges.push(`<span class="badge"><i data-lucide="grid" style="width:10px;height:10px;"></i> ${m.rows}×${m.columns}px</span>`);
+            if (m.slice_thickness) badges.push(`<span class="badge"><i data-lucide="layers" style="width:10px;height:10px;"></i> ${m.slice_thickness}mm slice</span>`);
+            if (m.kvp) badges.push(`<span class="badge"><i data-lucide="zap" style="width:10px;height:10px;"></i> ${m.kvp}kVp</span>`);
+            if (m.pixel_spacing) badges.push(`<span class="badge"><i data-lucide="move" style="width:10px;height:10px;"></i> ${m.pixel_spacing}</span>`);
+
+            if (badges.length) {
+                techDiv.innerHTML = badges.join('');
+                techDiv.style.display = 'flex';
+                lucide.createIcons();
+            }
+
+            // Flash-highlight filled inputs
+            document.querySelectorAll('#patient-form input, #patient-form select').forEach(el => {
+                if (el.value && el.type !== 'hidden') {
+                    el.style.borderColor = 'var(--success-color)';
+                    el.style.boxShadow = '0 0 0 3px rgba(34,197,94,0.12)';
+                    setTimeout(() => { el.style.borderColor = ''; el.style.boxShadow = ''; }, 2500);
+                }
+            });
+
+            lucide.createIcons();
+
+        } catch (err) {
+            spinner.style.display = 'none';
+            errorEl.style.display = 'flex';
+            document.getElementById('extract-error-msg').textContent = 'Network error: ' + err.message;
+        }
+    }
+</script>
 {% endblock %}

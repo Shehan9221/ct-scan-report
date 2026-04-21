@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+
+{% block content %}
+<main style="max-width: 960px; margin: 2rem auto; padding: 0 1rem;">
+
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:1.5rem;">
+        <div>
+            <h2 style="margin:0 0 0.25rem;">Report History</h2>
+            <p style="margin:0; color:var(--text-muted); font-size:0.85rem;">All reports generated under your account,
+                newest first.</p>
+        </div>
+        <a href="{{ url_for('patient') }}" class="btn-primary" style="display:flex;align-items:center;gap:0.5rem;">
+            <i data-lucide="plus-circle"></i> New Report
+        </a>
+    </div>
+
+    {% if not reports %}
+    <!-- Empty State -->
+    <div class="panel glass-panel" style="padding:3rem;text-align:center;">
+        <i data-lucide="inbox" style="width:48px;height:48px;color:var(--text-muted);margin-bottom:1rem;"></i>
+        <h3 style="margin:0 0 0.5rem;color:var(--text-muted);">No reports yet</h3>
+        <p style="color:var(--text-muted);font-size:0.9rem;margin:0 0 1.5rem;">Start a new patient report to see it
+            listed here.</p>
+        <a href="{{ url_for('patient') }}" class="btn-primary">Create First Report</a>
+    </div>
+    {% else %}
+
+    <!-- Stats Row -->
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-bottom:1.5rem;">
+        <div class="panel glass-panel" style="padding:1.25rem;display:flex;align-items:center;gap:1rem;">
+            <div
+                style="width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,var(--primary-color),#6366f1);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                <i data-lucide="file-text" style="width:18px;height:18px;color:#fff;"></i>
+            </div>
+            <div>
+                <p style="margin:0;font-size:1.5rem;font-weight:700;">{{ reports|length }}</p>
+                <p style="margin:0;font-size:0.75rem;color:var(--text-muted);">Total Reports</p>
+            </div>
+        </div>
+        <div class="panel glass-panel" style="padding:1.25rem;display:flex;align-items:center;gap:1rem;">
+            <div
+                style="width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                <i data-lucide="users" style="width:18px;height:18px;color:#fff;"></i>
+            </div>
+            <div>
+                <p style="margin:0;font-size:1.5rem;font-weight:700;">{{
+                    reports|map(attribute='patient_name')|unique|list|length }}</p>
+                <p style="margin:0;font-size:0.75rem;color:var(--text-muted);">Unique Patients</p>
+            </div>
+        </div>
+        <div class="panel glass-panel" style="padding:1.25rem;display:flex;align-items:center;gap:1rem;">
+            <div
+                style="width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,#f59e0b,#d97706);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                <i data-lucide="calendar" style="width:18px;height:18px;color:#fff;"></i>
+            </div>
+            <div>
+                <p style="margin:0;font-size:1rem;font-weight:700;">{{ reports[0].created_at.strftime('%b %d, %Y') if
+                    reports[0].created_at else '—' }}</p>
+                <p style="margin:0;font-size:0.75rem;color:var(--text-muted);">Last Report</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Report Table -->
+    <section class="panel glass-panel" style="overflow:hidden;">
+        <table style="width:100%;border-collapse:collapse;font-size:0.875rem;">
+            <thead>
+                <tr style="border-bottom:1px solid var(--surface-border);">
+                    <th
+                        style="padding:1rem 1.25rem;text-align:left;color:var(--text-muted);font-weight:500;font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;">
+                        #</th>
+                    <th
+                        style="padding:1rem 1.25rem;text-align:left;color:var(--text-muted);font-weight:500;font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;">
+                        Patient</th>
+                    <th
+                        style="padding:1rem 1.25rem;text-align:left;color:var(--text-muted);font-weight:500;font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;">
+                        Patient ID</th>
+                    <th
+                        style="padding:1rem 1.25rem;text-align:left;color:var(--text-muted);font-weight:500;font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;">
+                        Modality</th>
+                    <th
+                        style="padding:1rem 1.25rem;text-align:left;color:var(--text-muted);font-weight:500;font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;">
+                        Study Date</th>
+                    <th
+                        style="padding:1rem 1.25rem;text-align:left;color:var(--text-muted);font-weight:500;font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;">
+                        Created</th>
+                    <th
+                        style="padding:1rem 1.25rem;text-align:center;color:var(--text-muted);font-weight:500;font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;">
+                        Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in reports %}
+                <tr style="border-bottom:1px solid var(--surface-border); transition:background 0.15s;"
+                    onmouseover="this.style.background='rgba(255,255,255,0.03)'" onmouseout="this.style.background=''">
+                    <td style="padding:1rem 1.25rem; color:var(--text-muted);">{{ loop.index }}</td>
+                    <td style="padding:1rem 1.25rem; font-weight:500;">
+                        {{ r.patient_name or '—' }}
+                    </td>
+                    <td style="padding:1rem 1.25rem; color:var(--text-muted);">{{ r.patient_id or '—' }}</td>
+                    <td style="padding:1rem 1.25rem;">
+                        {% if r.modality %}
+                        <span
+                            style="background:rgba(99,102,241,0.15);color:var(--primary-color);border-radius:20px;padding:0.2rem 0.65rem;font-size:0.75rem;font-weight:600;">
+                            {{ r.modality }}
+                        </span>
+                        {% else %}—{% endif %}
+                    </td>
+                    <td style="padding:1rem 1.25rem; color:var(--text-muted);">{{ r.study_date or '—' }}</td>
+                    <td style="padding:1rem 1.25rem; color:var(--text-muted); font-size:0.8rem;">
+                        {{ r.created_at.strftime('%b %d, %Y %H:%M') if r.created_at else '—' }}
+                    </td>
+                    <td style="padding:1rem 1.25rem; text-align:center;">
+                        <a href="{{ url_for('history_detail', report_id=r.id) }}"
+                            style="display:inline-flex;align-items:center;gap:0.35rem;padding:0.4rem 0.85rem;border-radius:6px;background:var(--primary-color);color:#fff;text-decoration:none;font-size:0.8rem;font-weight:500;transition:opacity 0.15s;"
+                            onmouseover="this.style.opacity='0.85'" onmouseout="this.style.opacity='1'">
+                            <i data-lucide="eye" style="width:13px;height:13px;"></i> View
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </section>
+    {% endif %}
+</main>
+{% endblock %}

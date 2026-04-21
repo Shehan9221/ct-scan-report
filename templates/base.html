@@ -5,10 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>RadReport+</title>
-    <!-- Use url_for to load static files in Flask -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
     {% block head %}{% endblock %}
 </head>
@@ -39,10 +37,10 @@
         <!-- Flash Messages -->
         {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
-        <div class="flash-messages" style="display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1rem;">
+        <div class="flash-messages" style="display:flex; flex-direction:column; gap:0.5rem; margin-bottom:1rem;">
             {% for category, message in messages %}
-            <div class="alert alert-{{ category }}"
-                style="padding: 1rem; border-radius: 8px; background: {% if category == 'error' %}var(--danger-color){% else %}var(--success-color){% endif %}; color: white;">
+            <div
+                style="padding:1rem; border-radius:8px; background:{% if category=='error' %}var(--danger-color){% else %}var(--success-color){% endif %}; color:white;">
                 {{ message }}
             </div>
             {% endfor %}
@@ -50,13 +48,111 @@
         {% endif %}
         {% endwith %}
 
-        <!-- Main Content -->
-        {% block content %}{% endblock %}
+        <!-- Body with sidebar -->
+        <div style="display:flex; flex:1; min-height:0; overflow:hidden;">
+
+            {% if current_user.is_authenticated %}
+            <!-- Step Navigation Sidebar -->
+            <nav style="
+                width:210px; min-width:210px; flex-shrink:0;
+                background:var(--surface-color);
+                border-right:1px solid var(--surface-border);
+                padding:1.25rem 0.6rem;
+                display:flex; flex-direction:column; gap:0.25rem;
+                overflow-y:auto;
+            ">
+                <p
+                    style="font-size:0.7rem; text-transform:uppercase; letter-spacing:0.1em; color:var(--text-muted); padding:0 0.4rem; margin:0 0 0.75rem 0;">
+                    Workflow</p>
+
+                {% set current_path = request.path %}
+                {% set steps = [
+                ('dashboard', 'layout-dashboard', 'Dashboard'),
+                ('history', 'clock', 'Report History'),
+                ('patient', 'user', 'Patient Info'),
+                ('report', 'file-text', 'Clinical Findings'),
+                ('viewer', 'monitor', 'DICOM Viewer'),
+                ('professionals','users', 'Signatories'),
+                ('overview', 'check-square', 'Final Report'),
+                ] %}
+
+                {% for endpoint, icon, label in steps %}
+                {% set active = (current_path == url_for(endpoint)) %}
+                <a href="{{ url_for(endpoint) }}" class="nav-step-link {% if active %}nav-step-active{% endif %}" style="
+                    display:flex; align-items:center; gap:0.6rem;
+                    padding:0.5rem 0.65rem;
+                    border-radius:8px;
+                    font-size:0.85rem;
+                    text-decoration:none;
+                    color:{% if active %}#fff{% else %}var(--text-muted){% endif %};
+                    background:{% if active %}var(--primary-color){% else %}transparent{% endif %};
+                    font-weight:{% if active %}600{% else %}400{% endif %};
+                    transition:background 0.15s, color 0.15s;
+                ">
+                    <i data-lucide="{{ icon }}" style="width:15px;height:15px;flex-shrink:0;"></i>
+                    {{ label }}
+                </a>
+                {% endfor %}
+            </nav>
+            {% endif %}
+
+            <!-- Main Content -->
+            <div style="flex:1; overflow:auto; display:flex; flex-direction:column; min-width:0;">
+                {% block content %}{% endblock %}
+            </div>
+        </div>
+        <!-- ── Professional Footer ── -->
+        <footer style="
+            border-top: 1px solid var(--surface-border);
+            padding: 0.85rem 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            background: var(--surface-color);
+            backdrop-filter: var(--glass-blur);
+            -webkit-backdrop-filter: var(--glass-blur);
+        ">
+            <span style="display:flex;align-items:center;gap:0.4rem;">
+                <i data-lucide="activity" style="width:13px;height:13px;color:var(--primary-color);"></i>
+                &copy; 2025 <strong style="color:var(--text-main); margin-left:0.25rem;">RadReport+</strong>
+                &mdash; Built by <strong style="color:var(--text-main); margin-left:0.25rem;">Shehan Samuditha</strong>
+            </span>
+
+            <div style="display:flex; align-items:center; gap:1.25rem;">
+                <a href="https://shehansamuditha53.odoo.com/" target="_blank" rel="noopener noreferrer"
+                    style="display:flex;align-items:center;gap:0.35rem;color:var(--text-muted);text-decoration:none;transition:color 0.2s;"
+                    onmouseover="this.style.color='var(--primary-color)'"
+                    onmouseout="this.style.color='var(--text-muted)'">
+                    <i data-lucide="globe" style="width:13px;height:13px;"></i> Portfolio
+                </a>
+                <a href="https://www.linkedin.com/in/shehan-samuditha-7936b91b9/" target="_blank"
+                    rel="noopener noreferrer"
+                    style="display:flex;align-items:center;gap:0.35rem;color:var(--text-muted);text-decoration:none;transition:color 0.2s;"
+                    onmouseover="this.style.color='var(--primary-color)'"
+                    onmouseout="this.style.color='var(--text-muted)'">
+                    <i data-lucide="linkedin" style="width:13px;height:13px;"></i> LinkedIn
+                </a>
+                <a href="mailto:shehansamuditha53@gmail.com"
+                    style="display:flex;align-items:center;gap:0.35rem;color:var(--text-muted);text-decoration:none;transition:color 0.2s;"
+                    onmouseover="this.style.color='var(--primary-color)'"
+                    onmouseout="this.style.color='var(--text-muted)'">
+                    <i data-lucide="mail" style="width:13px;height:13px;"></i> Contact
+                </a>
+            </div>
+        </footer>
     </div>
 
-    <!-- Initialize Icons -->
     <script>
         lucide.createIcons();
+        // Hover effect for nav links
+        document.querySelectorAll('.nav-step-link:not(.nav-step-active)').forEach(el => {
+            el.addEventListener('mouseover', () => el.style.background = 'var(--surface-hover, rgba(255,255,255,0.06))');
+            el.addEventListener('mouseout', () => el.style.background = 'transparent');
+        });
     </script>
     {% block scripts %}{% endblock %}
 </body>

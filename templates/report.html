@@ -21,23 +21,9 @@
                 <textarea id="findings"
                     placeholder="e.g., 'hyperdense area in RMCA territory, ~3mm midline shift...'"></textarea>
             </div>
-
-            <div class="form-group"
-                style="margin-top: 1rem; border-top: 1px solid var(--surface-border); padding-top: 1rem;">
-                <label for="api-key-input">Gemini API Key</label>
-                <div style="display: flex; gap: 0.5rem;">
-                    <input type="password" id="api-key-input" placeholder="AIzaSy..." style="flex: 1;">
-                    <button class="btn-secondary" onclick="toggleApiKeyVisibility()" type="button" title="Show/Hide">
-                        <i data-lucide="eye"></i>
-                    </button>
-                </div>
-                <small style="color: var(--text-muted); display: block; margin-top: 0.5rem;">Your key is stored locally
-                    in your browser.</small>
-            </div>
         </div>
 
         <div class="action-bar">
-            <!-- Ensure they have an API key configured, else redirect them -->
             <button type="button" class="btn-primary w-full" id="btn-generate">
                 Generate Medical Report <i data-lucide="sparkles"></i>
             </button>
@@ -61,7 +47,6 @@
 
             <form method="POST" action="{{ url_for('report') }}" id="report-form"
                 style="display: flex; flex-direction: column; flex: 1;">
-                <!-- Hidden inputs to submit the original prompts alongside the final text -->
                 <input type="hidden" name="history" id="submit-history">
                 <input type="hidden" name="findings" id="submit-findings">
 
@@ -87,98 +72,33 @@
 
 {% block scripts %}
 <script>
-    // Load existing API key from localStorage if present
-    document.addEventListener('DOMContentLoaded', () => {
-        const storedKey = localStorage.getItem('gemini_api_key');
-        if (storedKey) {
-            document.getElementById('api-key-input').value = storedKey;
-        }
-    });
-
-    function toggleApiKeyVisibility() {
-        const input = document.getElementById('api-key-input');
-        if (input.type === 'password') {
-            input.type = 'text';
-        } else {
-            input.type = 'password';
-        }
-    }
-
-    async function getAvailableModel(apiKey) {
-        try {
-            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`);
-            if (!res.ok) throw new Error("Failed to list models");
-            const data = await res.json();
-
-            // Try to find a 1.5 model first, then any that supports generateContent
-            let selectedModel = data.models.find(m => m.supportedGenerationMethods.includes('generateContent') && m.name.includes('gemini-1.5-flash'));
-            if (!selectedModel) {
-                selectedModel = data.models.find(m => m.supportedGenerationMethods.includes('generateContent') && m.name.includes('gemini'));
-            }
-            if (!selectedModel) {
-                selectedModel = data.models.find(m => m.supportedGenerationMethods.includes('generateContent'));
-            }
-
-            if (selectedModel) return selectedModel.name;
-            else throw new Error("No generateContent models available for this API key.");
-        } catch (e) {
-            console.error("List Models Error:", e);
-            throw e;
-        }
-    }
-
     document.getElementById('btn-generate').addEventListener('click', async () => {
         const historyText = document.getElementById('history').value.trim();
         const findingsText = document.getElementById('findings').value.trim();
-        const apiKey = document.getElementById('api-key-input').value.trim();
-
-        if (!apiKey) {
-            alert("Please provide your Gemini API Key.");
-            return;
-        }
-
-        // Save key for future use
-        localStorage.setItem('gemini_api_key', apiKey);
 
         if (!historyText || !findingsText) {
-            alert("Please provide both History and Findings.");
+            alert('Please provide both Clinical History and Findings.');
             return;
         }
 
         document.getElementById('loading-overlay').classList.remove('hidden');
         document.getElementById('btn-generate').disabled = true;
 
-        const systemPrompt = `You are a highly experienced radiologist. The provided 'History' and 'Findings' are typed in short-form. Expand these into a standard, formal CT scan report without adding unnatural embellishments or fabricating clinical details. Convert medical abbreviations into standard medical prose, but maintain a concise, professional clinical tone for the CLINICAL INDICATION. Structure the complete report strictly into: CLINICAL INDICATION, TECHNIQUE, FINDINGS, IMPRESSION. Output ONLY the finalized text.`;
-        const userPrompt = `History: ${historyText}\nFindings: ${findingsText}`;
-
         try {
-            const modelName = await getAvailableModel(apiKey);
-
-            const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent?key=${apiKey}`, {
+            const resp = await fetch('/api/generate_report', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    contents: [{ parts: [{ text: systemPrompt + '\n\n' + userPrompt }] }],
-                    generationConfig: { temperature: 0.2 }
-                })
+                body: JSON.stringify({ history: historyText, findings: findingsText })
             });
+            const data = await resp.json();
 
-            if (!response.ok) {
-                const errText = await response.text();
-                throw new Error(`API Error ${response.status}: ${errText}`);
-            }
+            if (data.error) throw new Error(data.error);
 
-            const data = await response.json();
-            if (data.candidates && data.candidates.length > 0) {
-                const text = data.candidates[0].content.parts[0].text.trim();
-                document.getElementById('final-report').value = text;
-                document.getElementById('approval-bar').classList.remove('hidden');
-            } else {
-                throw new Error("No candidates returned from API");
-            }
+            document.getElementById('final-report').value = data.report;
+            document.getElementById('approval-bar').classList.remove('hidden');
 
         } catch (err) {
-            alert(`Error generating report: ${err.message}`);
+            alert('Error generating report: ' + err.message);
             console.error(err);
         } finally {
             document.getElementById('loading-overlay').classList.add('hidden');
@@ -187,46 +107,26 @@
     });
 
     async function amendReport() {
-        const instruction = prompt("Enter instructions for refinement (e.g., 'Make it more concise'):");
+        const instruction = prompt('Enter instructions for refinement (e.g., "Make it more concise"):');
         if (!instruction) return;
 
-        const apiKey = document.getElementById('api-key-input').value.trim();
-        if (!apiKey) {
-            alert("Please provide your Gemini API Key in the settings field.");
-            return;
-        }
-
-        const currentText = document.getElementById('final-report').value;
+        const draft = document.getElementById('final-report').value;
         document.getElementById('loading-overlay').classList.remove('hidden');
 
-        const systemPrompt = "Refine the draft medical report according to the instruction. Retain the exact structure. Output ONLY the finalized text.";
-        const userPrompt = `Draft: ${currentText}\nInstruction: ${instruction}`;
-
         try {
-            const modelName = await getAvailableModel(apiKey);
-
-            const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent?key=${apiKey}`, {
+            const resp = await fetch('/api/refine_report', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    contents: [{ parts: [{ text: systemPrompt + '\n\n' + userPrompt }] }],
-                    generationConfig: { temperature: 0.1 }
-                })
+                body: JSON.stringify({ draft, instruction })
             });
+            const data = await resp.json();
 
-            if (!response.ok) {
-                const errText = await response.text();
-                throw new Error(`API Error ${response.status}: ${errText}`);
-            }
+            if (data.error) throw new Error(data.error);
 
-            const data = await response.json();
-            if (data.candidates && data.candidates.length > 0) {
-                document.getElementById('final-report').value = data.candidates[0].content.parts[0].text.trim();
-            } else {
-                throw new Error("No candidates returned from API");
-            }
+            document.getElementById('final-report').value = data.report;
+
         } catch (err) {
-            alert(`Error refining report: ${err.message}`);
+            alert('Error refining report: ' + err.message);
             console.error(err);
         } finally {
             document.getElementById('loading-overlay').classList.add('hidden');
